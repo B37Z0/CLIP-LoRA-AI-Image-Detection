@@ -11,11 +11,11 @@ from torch.utils.data import DataLoader
 
 from tinygenimage_dataset import TinyGenImageDataset, CrossGeneratorSplit
 from baseline_cnn import DualStreamCNN, build_cnn_transform
-from junk.train_cliploracnn import evaluate, train_one_epoch # same logic
+from train import evaluate, train_one_epoch
 
 
 def main():
-    torch.manual_seed(0)
+    torch.manual_seed(1)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     held_out = ["Midjourney", "VQDM"]
     batch_size = 16

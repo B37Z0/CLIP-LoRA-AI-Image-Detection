@@ -67,7 +67,7 @@ def train_one_epoch(model, loader, optimizer, criterion, device):
 
 
 def main():
-    torch.manual_seed(0)
+    torch.manual_seed(1)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     held_out = ["Midjourney", "VQDM"]
     # N=16 comfortably below the measured ~4.85GB/batch-8.
