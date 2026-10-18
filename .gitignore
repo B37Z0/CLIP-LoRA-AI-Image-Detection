@@ -3,3 +3,4 @@ data/
 seed*/
 checkpoint*.pt
 checkpoints*/
+misc/format_check.py

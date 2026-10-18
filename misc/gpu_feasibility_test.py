@@ -3,8 +3,7 @@ GPU / environment feasibility test.
 
 This script is entirely AI-generated.
 
-Run this on your local machine (Ubuntu 24.04, ROCm 7.2.4, `ml` conda env),
-not in a sandbox. It checks:
+Checks:
   1. PyTorch sees your ROCm GPU
   2. peft and transformers import and run
   3. CLIP ViT-B/32 and ViT-L/14 (via transformers.CLIPVisionModelWithProjection)
@@ -19,9 +18,6 @@ though the params show up as "trainable". transformers' CLIPAttention calls
 q_proj/k_proj/v_proj/out_proj as genuine Python-level module calls, so LoRA
 connects correctly. This is also what CLIP+LoRA papers in this space
 (MoLE, HyperDet, RINE) are actually built on.
-
-Install first (inside your `ml` conda env) if missing:
-    pip install peft transformers
 """
 
 import time
