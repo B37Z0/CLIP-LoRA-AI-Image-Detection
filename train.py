@@ -72,7 +72,7 @@ def train_one_epoch(model, loader, optimizer, criterion, device):
 
 
 def main():
-    torch.manual_seed(1)
+    torch.manual_seed(42)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     held_out = ["Midjourney", "VQDM"]
     # N=16 comfortably below the measured ~4.85GB/batch-8.
@@ -80,7 +80,7 @@ def main():
     batch_size = 16
     # LoRA on a frozen backbone converges FAST. 
     # Raise only if curves show underfitting.
-    epochs = 5
+    epochs = 7
     use_lora = False # False for frozen linear-probe baseline
     use_freq_branch = False # fuse the YCbCr DFT+DWT frequency branch into the classifier
     null_space_init = False # LoRA-Null: activation-based null-space init of B, A

@@ -13,7 +13,7 @@ from train import evaluate, train_one_epoch
 
 
 def main():
-    torch.manual_seed(1)
+    torch.manual_seed(42)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     held_out = ["Midjourney", "VQDM"]
     batch_size = 16
