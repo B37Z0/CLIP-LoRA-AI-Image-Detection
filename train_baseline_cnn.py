@@ -13,11 +13,11 @@ from train import evaluate, train_one_epoch
 
 
 def main():
-    torch.manual_seed(42)
+    torch.manual_seed(43)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     held_out = ["Midjourney", "VQDM"]
     batch_size = 16
-    epochs = 5
+    epochs = 7
     lr = 1e-4 
     checkpoint_path = "checkpoint_cnn_baseline.pt"
 
