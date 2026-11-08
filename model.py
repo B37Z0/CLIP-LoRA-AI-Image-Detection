@@ -270,7 +270,7 @@ if __name__ == "__main__":
 
     # Placeholder calibration batch to verify LoRA-Null and grad_protect
     # mechanisms. Check the hook-capture, SVD, init, and projection.
-    torch.manual_seed(42)
+    torch.manual_seed(1)
     calibration = torch.rand(32, 3, 224, 224, device=device)
 
     configs = [
