@@ -97,14 +97,30 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("checkpoints", nargs="+")
     parser.add_argument("--no-lora", action="store_true", help="frozen linear-probe checkpoints")
-    parser.add_argument("--jpeg-quality", default="96", help="int, or 'none' for no-JPEG runs")
+    parser.add_argument("--jpeg-quality", default=None,
+                        help="int, or 'none' for no-JPEG runs (default: from the checkpoint's "
+                             "saved config, else 96)")
+    parser.add_argument("--rank", type=int, default=None,
+                        help="LoRA rank (default: from the checkpoint's saved config, else 8)")
     parser.add_argument("--held-out", nargs="+", default=["Midjourney", "VQDM"])
     parser.add_argument("--batch-size", type=int, default=16)
     parser.add_argument("--csv", default=None)
     args = parser.parse_args()
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    q = None if args.jpeg_quality.lower() == "none" else int(args.jpeg_quality)
+    paths = sorted(args.checkpoints, key=epoch_of)
+
+    # Checkpoints from the updated train.py carry their training config; older
+    # ones don't, so fall back to the flags / the old defaults (r 8, JPEG q96).
+    saved_cfg = torch.load(paths[0], map_location="cpu").get("config", {})
+    rank = args.rank if args.rank is not None else saved_cfg.get("lora_r", 8)
+    use_lora = (not args.no_lora) and saved_cfg.get("use_lora", True)
+    if args.jpeg_quality is not None:
+        q = None if args.jpeg_quality.lower() == "none" else int(args.jpeg_quality)
+    else:
+        q = saved_cfg.get("jpeg_quality", 96)
+    print(f"Evaluating with use_lora={use_lora}, r={rank}, jpeg_quality={q}"
+          f" (checkpoint config {'found' if saved_cfg else 'absent'}; flags override it)")
 
     transform = build_clip_transform()
     full_train = TinyGenImageDataset(split="train", transform=transform, jpeg_quality=q)
@@ -113,10 +129,10 @@ def main():
                                       split_seed=0).get_splits()
     loader = DataLoader(test_set, batch_size=args.batch_size, shuffle=False, num_workers=4)
 
-    model = CLIPLoRADetector(use_lora=not args.no_lora).to(device)
+    model = CLIPLoRADetector(use_lora=use_lora, r=rank, lora_alpha=rank).to(device)
 
     rows = []
-    for path in sorted(args.checkpoints, key=epoch_of):
+    for path in paths:
         ckpt = torch.load(path, map_location=device)
         load_checkpoint_into(model, ckpt["model"])
         scores = fake_scores(model, loader, device)

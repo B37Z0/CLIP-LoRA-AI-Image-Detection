@@ -3,4 +3,8 @@ data/
 seed*/
 checkpoint*.pt
 checkpoints*/
-misc/format_check.py
+*.sh
+*.log
+*runs/
+auroc_results/
+to_test/

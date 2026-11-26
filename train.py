@@ -72,19 +72,32 @@ def train_one_epoch(model, loader, optimizer, criterion, device):
 
 
 def main():
-    torch.manual_seed(1)
+    seed = 1
+    torch.manual_seed(seed)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     held_out = ["Midjourney", "VQDM"]
-    # N=16 comfortably below the measured ~4.85GB/batch-8.
-    # Raise N for more throughput but be careful.
     batch_size = 16
-    # LoRA on a frozen backbone converges FAST. 
-    # Raise only if curves show underfitting.
     epochs = 7
-    use_lora = False # False for frozen linear-probe baseline
-    use_freq_branch = False # fuse the YCbCr DFT+DWT frequency branch into the classifier
-    null_space_init = False # LoRA-Null: activation-based null-space init of B, A
-    null_space_grad_protect = False # LoRA-Null ablation (null_space_init=True): project A gradient during training
+    lr = 1e-4
+
+    use_lora = False # False for frozen linear-probe
+    use_freq_branch = False # YCbCr DFT+DWT frequency branch
+    null_space_init = False # LoRA-Null
+    null_space_grad_protect = False # LoRA-Null ablation
+
+    lora_r = 8 # LoRA rank (=lora_alpha)
+    protect_k = 64 # grad-protect k top activation directions
+    head_init = "random" # "random" for random init / "probe" for LP-FT
+    probe_checkpoint = f"seed{seed}/checkpoint_frozen.pt"
+    jpeg_quality = 96 # re-encode image to JPEG at this quality (None = off)
+
+    config = dict(seed=seed, epochs=epochs, batch_size=batch_size, use_lora=use_lora,
+                  use_freq_branch=use_freq_branch, null_space_init=null_space_init,
+                  null_space_grad_protect=null_space_grad_protect, lr=lr, lora_r=lora_r,
+                  lora_alpha=lora_r, protect_k=protect_k, head_init=head_init,
+                  jpeg_quality=jpeg_quality)
+    print(f"Config: {config}")
+
     checkpoint_path = (
         f"checkpoint_lora{'_null' if null_space_init else ''}"
         f"{'_gradprotect' if null_space_grad_protect else ''}"
@@ -101,8 +114,8 @@ def main():
     resume = False # True to resume from previous checkpoint
 
     transform = build_clip_transform()
-    full_train = TinyGenImageDataset(split="train", transform=transform, jpeg_quality=96)
-    full_val = TinyGenImageDataset(split="validation", transform=transform, jpeg_quality=96)
+    full_train = TinyGenImageDataset(split="train", transform=transform, jpeg_quality=jpeg_quality)
+    full_val = TinyGenImageDataset(split="validation", transform=transform, jpeg_quality=jpeg_quality)
     # split_seed fixes which real images are split into train/test. Deliberately separate
     # from torch.manual_seed so that training seeds only affect training randomness.
     splitter = CrossGeneratorSplit(full_train, full_val, held_out_generators=held_out, split_seed=0)
@@ -119,10 +132,18 @@ def main():
     model = CLIPLoRADetector(
         use_lora=use_lora, use_freq_branch=use_freq_branch,
         null_space_init=null_space_init, null_space_grad_protect=null_space_grad_protect,
-        calibration_pixel_values=calibration,
+        calibration_pixel_values=calibration, r=lora_r, lora_alpha=lora_r, protect_k=protect_k,
     ).to(device)
+
+    if head_init == "probe":
+        # LP-FT: initialize classifier head from trained linear probe checkpoint
+        probe = torch.load(probe_checkpoint, map_location="cpu")["model"]
+        model.classifier.load_state_dict({"weight": probe["classifier.weight"],
+                                          "bias": probe["classifier.bias"]})
+        del probe # free memory
+        print(f"LP-FT: classifier head initialised from {probe_checkpoint}")
     trainable_params = [p for p in model.parameters() if p.requires_grad]
-    optimizer = torch.optim.AdamW(trainable_params, lr=1e-4)
+    optimizer = torch.optim.AdamW(trainable_params, lr=lr)
     criterion = nn.CrossEntropyLoss()
 
     start_epoch = 1 # 1 if not resuming
@@ -153,6 +174,7 @@ def main():
                 "optimizer": optimizer.state_dict(),
                 "epoch": epoch,
                 "best_acc": best_acc,
+                "config": config,
             }, checkpoint_path)
             print(f" - New best - saved {checkpoint_path}")
 
@@ -164,6 +186,7 @@ def main():
             "epoch": epoch,
             "acc": acc,
             "recalls": recalls,
+            "config": config,
         }, epoch_ckpt)
         print(f" - Saved {epoch_ckpt}")
 
