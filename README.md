@@ -2,6 +2,8 @@
 
 Detecting AI-generated images by adapting a pretrained CLIP vision transformer, with a focus on *generalization to unseen generators*. 
 
+**Current README is outdated.**
+
 > **Status:** active work-in-progress. Results below are from a curated subset (Tiny-GenImage); scaling to the full GenImage dataset is an eventual next step (see [Limitations & Next Steps](#limitations--next-steps)).
 
 ## Motivation
